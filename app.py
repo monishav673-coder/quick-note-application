@@ -1,14 +1,17 @@
 from flask import Flask, request, jsonify, render_template
 import sqlite3
+from pathlib import Path
 
 app = Flask(__name__)
 
-DATABASE = "notes.db"
+# Store database in the project folder
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "notes.db"
 
 
 # Database connection
 def get_db():
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(str(DATABASE))
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -29,13 +32,17 @@ def create_table():
     conn.close()
 
 
+# Initialize database when application starts
+create_table()
+
+
 # Home page
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
-# CREATE - Save a new note
+# CREATE - Save a note
 @app.route("/notes", methods=["POST"])
 def save_note():
     data = request.get_json(silent=True) or {}
@@ -54,18 +61,16 @@ def save_note():
     conn.commit()
     conn.close()
 
-    return jsonify({
-        "message": "Note saved successfully"
-    }), 201
+    return jsonify({"message": "Note saved successfully"}), 201
 
 
-# READ - Display all notes
+# READ - Get all notes
 @app.route("/notes", methods=["GET"])
 def get_notes():
     conn = get_db()
 
     notes = conn.execute(
-        "SELECT id, text, created_at FROM notes ORDER BY id DESC"
+        "SELECT * FROM notes ORDER BY id DESC"
     ).fetchall()
 
     conn.close()
@@ -73,7 +78,7 @@ def get_notes():
     return jsonify([dict(note) for note in notes])
 
 
-# UPDATE - Edit an existing note
+# UPDATE - Edit a note
 @app.route("/notes/<int:note_id>", methods=["PUT"])
 def update_note(note_id):
     data = request.get_json(silent=True) or {}
@@ -89,19 +94,17 @@ def update_note(note_id):
         (note, note_id)
     )
 
-    conn.commit()
     updated = cursor.rowcount
+    conn.commit()
     conn.close()
 
     if updated == 0:
         return jsonify({"error": "Note not found"}), 404
 
-    return jsonify({
-        "message": "Note updated successfully"
-    }), 200
+    return jsonify({"message": "Note updated successfully"})
 
 
-# DELETE - Remove a note
+# DELETE - Delete a note
 @app.route("/notes/<int:note_id>", methods=["DELETE"])
 def delete_note(note_id):
     conn = get_db()
@@ -111,19 +114,16 @@ def delete_note(note_id):
         (note_id,)
     )
 
-    conn.commit()
     deleted = cursor.rowcount
+    conn.commit()
     conn.close()
 
     if deleted == 0:
         return jsonify({"error": "Note not found"}), 404
 
-    return jsonify({
-        "message": "Note deleted successfully"
-    }), 200
+    return jsonify({"message": "Note deleted successfully"})
 
 
-# Run application
+# Run locally
 if __name__ == "__main__":
-    create_table()
     app.run(debug=True)
