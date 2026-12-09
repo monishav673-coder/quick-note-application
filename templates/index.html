@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quick Note Application</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f7;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2563eb;
+        }
+
+        textarea {
+            width: 100%;
+            height: 110px;
+            padding: 12px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 16px;
+            margin: 5px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+        }
+
+        .save {
+            background: #2563eb;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        .edit {
+            background: #16a34a;
+        }
+
+        .delete {
+            background: #dc2626;
+        }
+
+        .note {
+            background: #f1f5f9;
+            padding: 15px;
+            margin-top: 12px;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+
+        #message {
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Quick Note Application</h1>
+
+    <textarea id="noteText"
+        placeholder="Write your note here..."></textarea>
+
+    <button class="save" id="saveButton" onclick="saveNote()">
+        Save Note
+    </button>
+
+    <p id="message"></p>
+
+    <h2>Saved Notes</h2>
+
+    <div id="notesList"></div>
+
+</div>
+
+<script>
+
+let editingId = null;
+
+async function loadNotes() {
+
+    const response = await fetch("/notes");
+    const notes = await response.json();
+
+    const list = document.getElementById("notesList");
+    list.innerHTML = "";
+
+    notes.forEach(note => {
+
+        const div = document.createElement("div");
+        div.className = "note";
+
+        const content = document.createElement("p");
+        content.textContent = note.text;
+
+        const editButton = document.createElement("button");
+        editButton.className = "edit";
+        editButton.textContent = "Edit";
+
+        editButton.onclick = () => editNote(note.id, note.text);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete";
+        deleteButton.textContent = "Delete";
+
+        deleteButton.onclick = () => deleteNote(note.id);
+
+        div.appendChild(content);
+        div.appendChild(editButton);
+        div.appendChild(deleteButton);
+
+        list.appendChild(div);
+
+    });
+}
+
+
+async function saveNote() {
+
+    const text = document.getElementById("noteText").value.trim();
+    const message = document.getElementById("message");
+
+    if (!text) {
+        message.textContent = "Please enter a note!";
+        return;
+    }
+
+    const url = editingId === null
+        ? "/notes"
+        : `/notes/${editingId}`;
+
+    const method = editingId === null ? "POST" : "PUT";
+
+    try {
+
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({text: text})
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+
+            message.textContent = result.message;
+
+            document.getElementById("noteText").value = "";
+            editingId = null;
+
+            document.getElementById("saveButton").textContent = "Save Note";
+
+            await loadNotes();
+
+        } else {
+            message.textContent = result.error;
+        }
+
+    } catch (error) {
+        message.textContent = "Unable to connect to server.";
+    }
+}
+
+
+function editNote(id, text) {
+
+    editingId = id;
+
+    document.getElementById("noteText").value = text;
+
+    document.getElementById("saveButton").textContent = "Update Note";
+
+    document.getElementById("message").textContent =
+        "Edit your note and click Update Note.";
+}
+
+
+async function deleteNote(id) {
+
+    if (!confirm("Are you sure you want to delete this note?")) {
+        return;
+    }
+
+    const response = await fetch(`/notes/${id}`, {
+        method: "DELETE"
+    });
+
+    const result = await response.json();
+
+    document.getElementById("message").textContent = result.message || result.error;
+
+    if (response.ok) {
+        if (editingId === id) {
+            editingId = null;
+            document.getElementById("noteText").value = "";
+            document.getElementById("saveButton").textContent = "Save Note";
+        }
+
+        await loadNotes();
+    }
+}
+
+loadNotes();
+
+</script>
+
+</body>
+</html>
